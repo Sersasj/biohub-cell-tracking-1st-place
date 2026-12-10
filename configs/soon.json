@@ -1,0 +1,120 @@
+{
+  "seed": 0,
+  "epochs": 100,
+  "batch": 16,
+  "lr": 0.001,
+  "weight_decay": 0.1,
+  "warmup_epochs": 5,
+  "warmup_start_factor": 0.01,
+  "min_lr_ratio": 0.05,
+  "ema_window_epochs": 2.0,
+  "ema_bias_correction": false,
+  "select_min_epoch": 10,
+  "patience": 20,
+  "label_smoothing": 0.1,
+  "aux_w": 2.0,
+  "zero_topk": 512,
+  "crop_size": [
+    16,
+    64,
+    64
+  ],
+  "candidate_extent": [
+    16,
+    48,
+    48
+  ],
+  "context": 2,
+  "window": 3,
+  "xy_pool": 1,
+  "neg_ratio": 10.0,
+  "max_neg_frames": 400,
+  "neg_pool": "all",
+  "num_workers": 4,
+  "crop_workers": 8,
+  "model": {
+    "arch": "soon_stcausal",
+    "encoder": "cnn",
+    "base": 16,
+    "feat_dim": 96,
+    "in_ch": 4,
+    "num_classes": 3,
+    "pool_schedule": "mid",
+    "layers": 4,
+    "heads": 4,
+    "bidirectional": true,
+    "dropout": 0.2,
+    "query_tag": true,
+    "rope_base": 32.0,
+    "swiglu": true,
+    "aux_spheres": true,
+    "aux_class_aware": true
+  },
+  "augmentation": {
+    "margin": [
+      3,
+      16,
+      16
+    ],
+    "rot90": true,
+    "gaussian_jitter": [
+      1.0,
+      2.0,
+      2.0
+    ],
+    "intensity_noise": 0.05,
+    "continuation_margin": [
+      2.0,
+      5.0,
+      5.0
+    ],
+    "stride_multi_prob": 0.3,
+    "stride_multi_max_offset": 3,
+    "stride_multi_interphase_only": true,
+    "stride_cls": true,
+    "teacher_supervised": true,
+    "next_b_daughters_only": true,
+    "rotate_deg": 45.0,
+    "scale_range": [
+      0.85,
+      1.15
+    ],
+    "gamma_range": [
+      0.7,
+      1.5
+    ],
+    "blur_sigma": [
+      0.5,
+      1.0
+    ],
+    "lowres_range": [
+      0.5,
+      1.0
+    ]
+  },
+  "sampler": "v2",
+  "samples_per_epoch": 6600,
+  "class_mix": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "st_registers": 4,
+  "neg_stream": 0,
+  "neg_pool_cap": "2500",
+  "amp": "fp16",
+  "teacher_aug": true,
+  "aug_affine_prob": 0.2,
+  "aug_gamma_prob": 0.3,
+  "aug_blur_prob": 0.2,
+  "aug_lowres_prob": 0.25,
+  "hard_neg_list": "data/hard_negatives/hard_neg.csv",
+  "expected_selected_epochs": [
+    44,
+    38,
+    33,
+    47,
+    33
+  ]
+}

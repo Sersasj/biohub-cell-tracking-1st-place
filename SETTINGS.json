@@ -1,0 +1,9 @@
+{
+  "RAW_DATA_DIR": "input/train",
+  "TEST_DATA_DIR": "input/test",
+  "COMBINED_DATA_DIR": "input/train_combined",
+  "PAINTED_MASK_DIR": "data/painted_masks",
+  "WORK_DIR": "runs",
+  "MODEL_DIR": "weights",
+  "SUBMISSION_DIR": "submission"
+}

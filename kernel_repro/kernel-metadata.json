@@ -1,0 +1,12 @@
+{
+  "id": "sersasj/biohub-1st-place-inference",
+  "title": "biohub-1st-place-inference",
+  "code_file": "reproduce.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": false,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["sersasj/biohub-1st-place-reproduction"],
+  "competition_sources": ["biohub-cell-tracking-during-development"]
+}

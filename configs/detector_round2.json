@@ -1,0 +1,67 @@
+{
+  "epochs": [
+    21,
+    21,
+    21,
+    21,
+    21
+  ],
+  "selected_epochs": [
+    15,
+    12,
+    16,
+    13,
+    15
+  ],
+  "lr": 0.001,
+  "warmup_epochs": 3,
+  "batch": 4,
+  "seed": 3,
+  "pool": 2,
+  "precision": "16-mixed",
+  "ema_decay": 0.999,
+  "num_workers": 8,
+  "prefetch_factor": 4,
+  "cache_frames": [
+    128,
+    128,
+    128,
+    128,
+    64
+  ],
+  "limit_val_frames": [
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "train_movies_file": "data/splits/movies_round2_combined.txt",
+  "init_checkpoint": "runs/mae/e30.pt",
+  "augmentation": {
+    "flip": true,
+    "zflip": true,
+    "rot90": true,
+    "intensity": true,
+    "gamma": true,
+    "noise": true,
+    "strength": 1.0,
+    "physics_strength": 1.0
+  },
+  "model": {
+    "arch": "plain",
+    "base": 24,
+    "pool_schedule": "1,2,2;1,2,2;2,2,2",
+    "norm": "batch",
+    "act": "relu",
+    "horizons": 0,
+    "context": 0,
+    "representation": "flow",
+    "deep_supervision": true
+  },
+  "loss": {
+    "probability": "bce",
+    "flow_scale": 5.0,
+    "ignore_radius_um": 6.0
+  }
+}

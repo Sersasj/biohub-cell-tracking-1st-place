@@ -1,0 +1,330 @@
+\documentclass{article}
+\setcounter{secnumdepth}{0}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{float}
+
+\graphicspath{{figures/}}
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.5cm,
+    right=2.5cm
+}
+
+\lstset{basicstyle=\ttfamily\small, breaklines=true, columns=fullflexible}
+
+\title{Biohub - Cell Tracking During Development Documentation}
+\author{Sergio Alvarez da Silva Junior @sersasj}
+\date{October 2026}
+
+\begin{document}
+
+\maketitle
+
+
+\section{A. Model Summary}
+
+\subsection{A1. Background on You/Your Team}
+
+% Competition Details
+\begin{description}
+  \item[Competition Name:] Biohub - Cell Tracking During Development
+  \item[Team Name:] Sergio Alvarez
+  \item[Private Leaderboard Score:] 0.97759
+  \item[Private Leaderboard Place:] 1st
+\end{description}
+
+
+\vspace{1em}
+\noindent\textbf{Team Members}
+
+\begin{description}[style=nextline, leftmargin=1em]
+    \item[\textbf{Sergio Alvarez da Silva Junior}]
+    Location: Maringá, Paraná, Brazil\\
+    Email: \href{mailto:sasjsergioalvarezjunior@gmail.com}{\texttt{sasjsergioalvarezjunior@gmail.com}}\\
+    ORCID: \href{https://orcid.org/0000-0001-5270-370X}{\texttt{0000-0001-5270-370X}}
+\end{description}
+
+\subsection{A2. Background on You/Your Team}
+
+\begin{description}[style=nextline, leftmargin=1em, labelindent=0em]
+    \item[\textbf{Sergio Alvarez da Silva Junior}]
+    \begin{tabularx}{\linewidth}{@{}lX@{}}
+        \textit{Background:} & M.S. in Computer Science, with research focused on CNN and Transformer based U-Nets for biomedical image analysis. I currently work as a Machine Learning Engineer focused on computer vision at a fraud prevention company and recently started my PhD in Computer Science. \\
+        \textit{Prior Experience:} & My prior experience includes my M.S. research in computer vision, participation in three other Kaggle competitions focused on image segmentation, and professional experience as a Machine Learning Engineer specializing in computer vision. I had no prior experience with cell tracking before this competition. \\
+        \textit{Motivation:} & To learn new techniques that I could apply to my research, to compete for a solo gold medal (necessary for GM ranking), and for the prize money. \\
+        \textit{Time Invested:} & I did not track my working hours precisely, but I estimate that I spent about 3--4 hours of active work per weekday and around 6 hours per day on weekends. My local computer ran experiments nearly continuously (24/7) from the beginning of the competition, and after approximately one month I also began using a university workstation. I tried to keep experiments running on both machines whenever possible. This did not require me to remain in front of the computers continuously, I frequently monitored and managed experiments remotely, which allowed me to continue experimenting while away from the machines, including while traveling. \\
+        \textit{Team:} & Solo competitor. \\
+    \end{tabularx}
+\end{description}
+
+\subsection{A3. Summary}
+
+The solution follows the tracking-by-detection paradigm and has three learned stages plus a decoding step (Figure~\ref{fig:overview}).
+(1) A small 3D U-Net with a Cellpose-style head \cite{stringer2021cellpose} predicts a foreground probability and a flow field that points to each nucleus centre. It was pretrained as a masked autoencoder \cite{he2022mae}, fine-tuned on the ground truth plus about 1,800 hand-painted cells, and retrained on its own pseudo labels.
+(2) The \emph{Soon Net}, a small CNN tokenizer plus transformer, looks at three frames cropped around each detection. It classifies the cell as interphase, about to divide, or just divided, and predicts occupancy maps of where the cell was in the previous frame and where it goes in the next frame.
+(3) A learned linker, a transformer inspired by LightGlue \cite{lindenberger2023lightglue}, scores the links between consecutive frames and decides divisions, using hand-made geometric features and the Soon Net outputs.
+A greedy one-to-one decode turns the linker scores into lineages, followed by light post-processing.
+Everything is written in PyTorch (PyTorch Lightning for the detector). Each stage uses five folds and the five models are averaged at inference. 
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{overview.png}
+\caption{Overview of the pipeline.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{A4. Features Selection / Engineering}
+
+The detector and the Soon Net learn directly from the raw intensity volumes. Hand-made features appear only in the linker.
+
+
+\begin{enumerate}
+    \item \textbf{Soon Net outputs} (division class probabilities and occupancy maps). Adding the Soon Net took the public leaderboard from about 0.925 to about 0.963, mostly through better divisions.
+    \item \textbf{Detection quality}, i.e. recall and mask geometry from the detector.
+    \item \textbf{Displacement and local tissue drift} between the two frames.
+\end{enumerate}
+
+\paragraph{Node features (one token per detection, 42 values).}
+\begin{center}
+\begin{tabular}{rl}
+\toprule
+Dims & Feature \\
+\midrule
+1 & log volume of the mask \\
+1 & mean foreground probability over the mask \\
+24 & position $z, y, x$ (sinusoidal, 4 frequencies $\times$ sin/cos) \\
+13 & mask geometry in \textmu m (semi-axes, axis ratios, fill ratios, main axis direction, bounding box size) \\
+3 & distance to the edge of the field of view in $z, y, x$ (separate embedding) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Pair features (one per candidate link, parent at $t$, child at $t+1$).}
+\begin{center}
+\begin{tabular}{rl}
+\toprule
+Dims & Pair feature \\
+\midrule
+3 & displacement $z, y, x$ \\
+1 & log volume ratio \\
+5 & drift residual after removing the local tissue motion (coarse to fine) \\
+5 & shape change (main axis agreement, axis lengths, elongation) \\
+4 & intensity change \\
+1 & parent's $t+1$ Soon Net occupancy map, read at the child \\
+1 & child's $t-1$ Soon Net occupancy map, read at the parent \\
+1 & the same value compared with the best other candidate \\
+1 & distance from the child to the peak of the parent's map \\
+2 & flags when the other cell is outside the crop \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The fork head adds division-specific features for each candidate pair of daughters: the Soon Net division maps (the mother points at both daughters and both point back at it), the distance between the sisters, whether their volumes add up to the mother's, and whether the split is along the mother's main axis.
+
+\paragraph{Feature selection and transformations.}
+Features were added one group at a time and kept only if the out-of-fold official metric improved. Distances and positions are converted to micrometres, volumes are log-transformed, and positions use a sinusoidal encoding.
+
+\paragraph{External data.}
+Two public CZ Biohub datasets were used:
+\begin{itemize}
+    \item 150 crops ($10 \times 64 \times 256 \times 256$) of the Ultrack zebrafish embryo recording \cite{ultrackdata}, for MAE pretraining and detector pseudo labels. This recording is already at the competition voxel size ($1.625 \times 0.40625 \times 0.40625$ \textmu m), so these are plain crops.
+    \item 52 crops ($20 \times 64 \times 256 \times 256$) of the Zebrahub ZSNS001 tail recording \cite{zebrahub}, used only in the second detector round. This recording is at $1.24 \times 0.439 \times 0.439$ \textmu m, so each $84 \times 237 \times 237$ box was resampled to $64 \times 256 \times 256$ with linear interpolation.
+\end{itemize}
+Both sets can be rebuilt byte for byte with \texttt{prepare\_data.py ultrack} and \texttt{prepare\_data.py zebrahub}.
+\subsection{A5. Training Method(s)}
+
+\paragraph{Detector.}
+A plain 3D U-Net (about 3.1M parameters; 24, 48, 96 channels and a 192-channel bottleneck; anisotropic pooling $(1,2,2), (1,2,2), (2,2,2)$; deep supervision) with two $1\times1\times1$ heads, foreground probability and a 3-channel flow to the cell centre (Figure~\ref{fig:unet}). Instances are obtained as in Cellpose, where voxels with probability above 0.5 follow the flow and voxels that end within 3 \textmu m of each other become one instance.
+Training has three steps:
+\begin{enumerate}
+    \item \textbf{Light MAE pretraining.} 50\% of the volume is masked in tiny $2\times4\times4$ blocks (about a third of a nucleus), on 180 competition movies plus the 150 Ultrack crops, for 30 epochs. The MAE code comes from nnssl \cite{nnssl}.
+    \item \textbf{Round 1.} Fine-tuning on 4.305 \textmu m spheres stamped on the annotated cells plus about 1,800 hand-painted cells, with heavy augmentation and EMA.
+    \item \textbf{Round 2.} Retraining on pseudo labels from the five Round 1 models (5-fold average with flip TTA), keeping only confident detections that form tracks of at least 3 frames.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{unet.png}
+\caption{Detector: a Cellpose-style 3D U-Net.}
+\label{fig:unet}
+\end{figure}
+
+\paragraph{Soon Net.}
+For each detection, a $16\times64\times64$ crop is taken from frames $t-1$, $t$ and $t+1$, plus a fourth channel with a Gaussian at the query cell. The three frames go through the same small 3D CNN tokenizer. A 4-layer transformer with EVA-style blocks \cite{fang2023eva02}, following Primus \cite{wald2025primus}, attends over the tokens of all three frames. A learned query reads out the class (interphase, soon to divide, just divided). An FPN head predicts six occupancy maps, continuation and division for each of the three frames (Figure~\ref{fig:soon}).
+The loss is cross-entropy with label smoothing 0.1 for the class, plus balanced BCE, Focal-Tversky and a top-512 BCE term for the maps. The map loss is weighted by 2.
+Two tricks were needed: a large field-of-view jitter ($\pm3$ voxels in $z$, $\pm16$ in $xy$) so the model follows the query and not the centre cell, and a time-step augmentation where $t\pm1$ is sometimes $t\pm2$ or $t\pm3$.
+Training has two rounds of 100 epochs (best epoch by validation loss, patience 20). The second round adds 2,492 hard negatives mined out of fold with the first round. Training divisions were extended from 151 in the original ground truth to 515 by visually checking divisions mined with early Soon Nets.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{soon_net.png}
+\caption{Soon Net architecture.}
+\label{fig:soon}
+\end{figure}
+
+\paragraph{Linker.}
+Detections of frames $t$ and $t+1$ become tokens (node features above) and go through 4 cross-attention blocks. Each cell attends to cells within 30 \textmu m in the other frame, plus its 16 nearest neighbours. A pair head scores every candidate link from the two embeddings and the pair features. A fork head decides, for each parent, between no child, one of its 16 best candidates, or one of the 120 candidate pairs (137 options). The fork decision is split into a ``kind'' step (does it divide?) and a ``who'' step (which children?), with $p = p(\text{kind})\,p(\text{who}\mid\text{kind})$. A single softmax over all options let the 120 pair options drown the rare division decision.
+There are three losses with equal weight: a dual-softmax NLL for the pair head (as in LightGlue), an NLL over the 137 options for the fork head, and a child-side NLL where each child picks its parent or no parent. Training runs for 10 epochs with divisions oversampled 8 times and a 25\% chance of a $(t, t+2)$ pair (Figure~\ref{fig:linker}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{linker.png}
+\caption{Learned linker.}
+\label{fig:linker}
+\end{figure}
+
+\paragraph{Decoding and post-processing.}
+For every parent and option, the decode computes $\log p(\text{option}) - \log p(\text{no child})$ and keeps the options above 0. These are accepted from the best down, with each parent taking at most one option and each child at most one parent. Post-processing is a line-fit smoothing that does not smooth divisions, a division refractory rule (a newborn daughter cannot divide in the next frame; conflicts are resolved from the most confident division down), a 1-frame gap closing, and removal of tracks shorter than 3 frames.
+
+\paragraph{Ensembling.}
+Every stage uses five folds. At inference, the five detectors are averaged with XY-flip TTA, the five Soon Nets are averaged, and the five linkers' scores are averaged, all with equal weights. No other model families were blended.
+
+\subsection{A6. Interesting Findings}
+
+\begin{itemize}
+    \item \textbf{Divisions can be seen before they happen.} While hand-annotating cells I noticed that cells about to divide jiggle, get brighter and bigger, then split. The Soon Net was trained with only the last two mother frames labelled as soon to divide, yet its probability starts rising about six frames before the division (Figure~\ref{fig:timeline}).
+    \item \textbf{Tracking can be learned visually.} With the occupancy maps the Soon Net already tracks on its own, with a greedy decode on its maps. It scores 0.9288 out of fold on the original ground truth, without any hand-made features.
+    \item \textbf{Splitting the division decision.} Separating ``does it divide'' from ``which children'' in the fork head clearly reduced false divisions.
+    \item \textbf{Hard-negative mining} of interphase cells that look like mothers improved division precision in the Soon Net.
+    \item \textbf{Manual annotation} (about 1,800 cells) helped detection very little, but looking at the cells for dozens of hours gave the ideas behind the Soon Net.
+    \item \textbf{Better Soon Net, same pipeline.} Late in the competition I simplified and improved the Soon Net map loss, which raised its standalone tracking score by about +0.005, but the full pipeline with the linker did not improve. My initial assumption was that a better Soon Net would always give a better final score, and this seems not to be true. A likely explanation is that the Soon Net helps the linker mainly because its visual evidence is complementary to the hand-made features, and once that is provided, further gains on the Soon Net mostly cover cases the linker already gets right.
+\end{itemize}
+
+\paragraph{What did not work.}
+\begin{itemize}
+    \item \textbf{More temporal context.} Giving the Soon Net 5 frames instead of 3 did not help in early experiments. I never revisited it, so it is possible the training recipe at the time was the problem and not the idea.
+    \item \textbf{Synthetic pretraining.} Pretraining on synthetic data did not improve the final score.
+    \item \textbf{ILP decoding.} Exact solvers (ILP) for the decode gave no clear gain over the greedy decode, and on the public leaderboard the exact decode was slightly worse. This could be a weakness of my implementation rather than of ILP itself.
+    \item \textbf{A larger detector.} Residual U-Nets and other larger detection models scored slightly worse every time I tried them, so I kept the plain U-Net.
+    \item \textbf{A different Soon Net tokenizer.} The tokenizer variants I tried did not beat the small CNN. I did not explore the transformer part much.
+\end{itemize}
+
+\paragraph{Future work.}
+\begin{itemize}
+    \item Revisit longer temporal windows for the Soon Net with the final training recipe (FOV jitter, time-step augmentation, hard negatives), since the early negative result was obtained with a much weaker recipe.
+    \item Try the skip connection idea of Primus V3 \cite{wald2026primusv3} in the Soon Net tokenizer, and run the transformer ablations I skipped.
+    \item Understand why Soon Net gains do not transfer to the linker, for example by measuring which errors each stage fixes, and train the two stages jointly so the Soon Net learns what the linker is missing.
+    \item I discussed the results with my advisor and plan to keep working on this subject, aiming for a paper submission to ISBI 2027. Hopefully I will also learn more at the workshop.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{soon_timeline.png}
+\caption{Soon-to-divide probability around a division.}
+\label{fig:timeline}
+\end{figure}
+
+
+\subsection{A8. Model Execution Time}
+
+Training times for the three main learned stages are reported for two hardware configurations. Times are measured per fold and extrapolated to the complete five-fold ensemble.
+
+The RTX 3090 measurements were obtained on my local workstation, equipped with an Intel Core i5-12400F and 32 GB of RAM. The RTX 5000 Ada measurements were obtained on UEM university workstation, equipped with an AMD Ryzen Threadripper PRO 7975WX and 256 GB of RAM.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{RTX 5000 Ada} &
+  \multicolumn{2}{c}{RTX 3090} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Stage & Per fold & 5 folds & Per fold & 5 folds \\
+\midrule
+Detector & 4 h 30 min & 22 h 30 min & 9 h & 45 h \\
+Soon Net & 1 h 15 min & 6 h 15 min & 2 h 40 min & 13 h 20 min \\
+Linker   & 1 h 30 min & 7 h 30 min & 2 h 20 min & 11 h 40 min \\
+\midrule
+Total & 7 h 15 min & 36 h 15 min & 14 h & 70 h \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+\paragraph{Prediction.} 
+
+On Kaggle using two NVIDIA T4 GPUs, processing movies on parallel, the average processing time is approximately 10.4 minutes per movie. The four visible test movies vary considerably in size, with inference times ranging from 4.4 to 17.5 minutes. This happens depending on the density of movies.
+
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Test movie & Read & Detector + Soon Net & Linker + post & Total \\
+\midrule
+\texttt{44b6\_0b24845f} & 7 s & 645 s & 59 s & 711.3 s \\
+\texttt{6bba\_05db0fb1} & 7 s & 950 s & 93 s & 1050.5 s \\
+\texttt{44b6\_0113de3b} & 5 s & 438 s & 38 s & 481.5 s \\
+\texttt{6bba\_05b6850b} & 4 s & 238 s & 19 s & 261.7 s \\
+\midrule
+Mean & 5.8 s & 567.8 s & 52.3 s & 626.3 s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+\subsection{A9. References}
+
+\nocite{*}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+
+\section{B. Submission Model}
+
+The code, configs, fold lists and trained weights are in one archive. Competition data is downloaded from Kaggle, and the two external datasets are downloaded by the provided scripts. \texttt{README.md} at the top level documents setup, the full training order and inference.
+
+Both inference pieces are public on Kaggle:
+\begin{itemize}
+    \item Notebook: \url{https://www.kaggle.com/code/sersasj/biohub-1st-place-inference}, which runs the released package on the competition test set.
+    \item Dataset: \url{https://www.kaggle.com/datasets/sersasj/biohub-1st-place-reproduction}, which holds the \texttt{cell\_tracking} modules used by inference and the 15 trained models.
+\end{itemize}
+
+\paragraph{B1. Archive layout.}
+\begin{itemize}
+    \item \texttt{src/}: the \texttt{cell\_tracking} package (detector, Soon Net, linker, shared utilities) and thin entry points.
+    \item \texttt{configs/}: one JSON configuration per stage.
+    \item \texttt{data/}: fold lists, movie lists, the external-data manifest, the saved annotation overlay, the hand-painted masks and the exact mined hard-negative list (\texttt{data/hard\_negatives/hard\_neg.csv}).
+    \item \texttt{weights/}: the 15 trained models (5 detectors, 5 Soon Nets, 5 linkers).
+    \item \texttt{kernel\_repro/}: source of the public Kaggle notebook that runs the released package.
+\end{itemize}
+
+\paragraph{B2. Hardware and software.}
+Training and verification used Ubuntu 22.04 (WSL2), an Intel Core i5-12400F (12 threads), 32 GB RAM and one NVIDIA RTX 3090 (24 GB), plus an RTX 5000 Ada for parts of the original training. Software: Python 3.11, PyTorch 2.12.1, CUDA, with every dependency pinned in \texttt{pyproject.toml}, \texttt{uv.lock} and \texttt{requirements.txt}.
+
+\paragraph{B3--B4. Configuration and requirements.}
+All stage settings are in \texttt{configs/}. Dependencies are pinned in \texttt{requirements.txt} (125 packages in the lock).
+
+\paragraph{B7. Trained models.}
+\texttt{weights/} holds \texttt{det\_fold\{0..4\}.ckpt}, \texttt{soon\_fold\{0..4\}.pt} and \texttt{edge\_fold\{0..4\}/}. They are the same files used in the winning submission (tensor-identical to the source checkpoints).
+
+\paragraph{B8. Entry points.}
+\begin{lstlisting}
+# data
+python src/prepare_data.py annotations --data-dir $RAW --out-dir runs/annotated_data
+python src/prepare_data.py ultrack     --out-dir $COMBINED
+python src/prepare_data.py zebrahub    --out-dir $COMBINED
+python src/prepare_data.py mae-cubes   --data-dir $COMBINED --out-dir runs/mae_cubes
+# training, in order (see README.md for every argument)
+python src/train_mae.py ...; python src/build_labels.py round1 ...
+python src/train_detector.py ...  # Round 1, then build_labels.py round2, then Round 2
+python src/build_caches.py detections ...
+python src/train_soon.py --config configs/soon_teacher.json ...
+python src/build_caches.py teacher ...; python src/mine_hard_negatives.py ...
+python src/train_soon.py --config configs/soon.json ...
+python src/build_caches.py soon ...
+python src/train_edge.py ...
+# prediction
+python src/infer.py --data-dir $TEST --weights-dir weights --work-dir runs/inference --output submission.csv
+\end{lstlisting}
+
+\paragraph{Reproducibility.}
+Released inference is byte-identical to the submitted notebook on two checked movies. Short fold-0 training runs with the released code reproduce the original curves: the linker matches to four decimals, the detector reaches validation fitness 0.7087/0.9472 against the original 0.7085/0.9473, and the Soon Net is within 0.2\% by epoch 9.
+
+\end{document}

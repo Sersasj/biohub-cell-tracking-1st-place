@@ -1,0 +1,5 @@
+{
+  "mother_min_probability": 0.5,
+  "daughter_min_probability": 0.3,
+  "match_um": 3.0
+}

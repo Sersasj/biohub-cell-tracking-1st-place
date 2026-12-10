@@ -1,0 +1,9 @@
+{
+  "radius_um": 4.305,
+  "frames_per_movie": 100,
+  "min_probability": 0.85,
+  "minimum_component_length": 3,
+  "recenter": true,
+  "tta": "xy",
+  "precision": "fp16"
+}

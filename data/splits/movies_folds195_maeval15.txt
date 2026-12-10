@@ -1,0 +1,18 @@
+# ORDER223 recon-val: movies_6bba_maeval16.txt minus 6bba_05b6850b.
+# That movie is TEST4 and must not be read. These 15 are inside the 195.
+# Forward-only diagnostic. Nothing selects on val_recon_loss.
+6bba_0e7c0d07
+6bba_2312ac41
+6bba_32db13fc
+6bba_474be664
+6bba_5a4d9360
+6bba_6479435d
+6bba_74686d6a
+6bba_7d3058ae
+6bba_96833384
+6bba_ae82a791
+6bba_bb9f20c3
+6bba_d1acb6ff
+6bba_e16ffc58
+6bba_f1fde7e0
+6bba_fe670320

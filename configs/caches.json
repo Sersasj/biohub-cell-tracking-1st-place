@@ -1,0 +1,13 @@
+{
+  "detector_tta": "xy",
+  "soon_tta": "xy",
+  "soon_batch": 128,
+  "include_time": true,
+  "include_geometry": true,
+  "include_appearance": false,
+  "intensity_bg_percentile": 10.0,
+  "stride2": true,
+  "detector_precision": "fp32",
+  "soon_precision": "fp16",
+  "deterministic_detection": true
+}

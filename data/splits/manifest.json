@@ -1,0 +1,54 @@
+{
+  "fold0_val.txt": {
+    "sha256": "e964fe2923cfae5c169f907e8782d87ceca405808bc6b6fe85a9fc96aaa85ed2",
+    "source": "docs/experiments/folds5/fold0_val.txt"
+  },
+  "fold0_valframes_n10.txt": {
+    "sha256": "5709830e0b60d01b850cca116f313176fd219b0e1f8152a23177a0915eea2d47",
+    "source": "docs/experiments/folds5/fold0_valframes_n10.txt"
+  },
+  "fold1_val.txt": {
+    "sha256": "f873a9e278116789942bdd056fc34e53ff288aca68111e3255f451e442fbcfd8",
+    "source": "docs/experiments/folds5/fold1_val.txt"
+  },
+  "fold1_valframes_n10.txt": {
+    "sha256": "4d80476d0db8ef7a376a96d196f43ca24cd010e2027dfd5337c40c8f8856dd87",
+    "source": "docs/experiments/folds5/fold1_valframes_n10.txt"
+  },
+  "fold2_val.txt": {
+    "sha256": "4cc2bc094e37c32c132eb472f18a3fc694b8b191613fdeccfb9be995293ad1d8",
+    "source": "docs/experiments/folds5/fold2_val.txt"
+  },
+  "fold2_valframes_n10.txt": {
+    "sha256": "d675bc9b4705c10b77abe691611916aeb108fcf8ee8d9e6d9d1b064a9aea16aa",
+    "source": "docs/experiments/folds5/fold2_valframes_n10.txt"
+  },
+  "fold3_val.txt": {
+    "sha256": "65686a4c22ec4289e0de60558b0e62dae5b37deff6d3cb362c2451ef6f1b8169",
+    "source": "docs/experiments/folds5/fold3_val.txt"
+  },
+  "fold3_valframes_n10.txt": {
+    "sha256": "239b0d0d20fa65512746d5a1e1f3bd23830e8356a339cc6a21c3a94027c83fd9",
+    "source": "docs/experiments/folds5/fold3_valframes_n10.txt"
+  },
+  "fold4_val.txt": {
+    "sha256": "f87ffc5c03a4a42d42fd022d2187b8acfb185f9b8fa5e9f9346f034c87fb6ca5",
+    "source": "docs/experiments/folds5/fold4_val.txt"
+  },
+  "fold4_valframes_n10.txt": {
+    "sha256": "2642381767fac5d7006ebbb394e5d3ddba301c6203668c415b7d8803bdfd770f",
+    "source": "docs/experiments/folds5/fold4_valframes_n10.txt"
+  },
+  "movies_folds195.txt": {
+    "sha256": "940283a0b96c3c200fb0f9be78d3d78c8465c114c89ce040bef3d4a238320079",
+    "source": "docs/experiments/movies_folds195.txt"
+  },
+  "movies_folds195_maeval15.txt": {
+    "sha256": "ed78db5289f6c26eab506666914dbe0f73d92f02ff893f38549df2fd38d0ad9a",
+    "source": "docs/experiments/movies_folds195_maeval15.txt"
+  },
+  "movies_round2_combined.txt": {
+    "sha256": "8974d0e222c545e8abffd46f9289a8dfd74f6c3a15e3153c064744f408ed90f0",
+    "source": "docs/experiments/movies_round2_combined.txt"
+  }
+}
